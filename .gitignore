@@ -1,0 +1,18 @@
+# Compiled output
+out/
+build/
+target/
+*.class
+
+# Editor and operating system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local settings and personal financial data
+.env
+.env.*
+!.env.example
+data/
