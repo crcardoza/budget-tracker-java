@@ -1,79 +1,106 @@
 # Budget Tracker Java
 
-A guided learning project: build a console expense tracker from Java fundamentals, one small lesson at a time.
+A local command-line application for tracking income and expenses in USD. Built with Java 21, Maven, and precise `BigDecimal` amounts.
 
-**Status: lesson 1 starter.** The current program prints a welcome message. Expense tracking, persistence, and a graphical interface are planned features; they are not implemented yet.
+**Status:** functional portfolio MVP. This is a personal project, developed with AI assistance; no banking integrations or real financial records are included.
 
-**Author:** [Carlos Raúl Cardoza Rodríguez](https://github.com/crcardoza)
+## Features
 
-## Start here
+- Add income and expenses with category, date, and optional note.
+- List entries, with optional month, type, and category filters.
+- Show monthly income, expenses, balance, and spending by category.
+- Delete an entry using its full identifier.
+- Persist entries in a versioned JSON file, with one writer at a time and atomic file replacement.
+- Generate a small synthetic dataset in an empty ledger.
 
-Lessons are written in Spanish. Read these in order:
+## Requirements
 
-1. [The learning path and how we will work](docs/ruta-de-aprendizaje.md).
-2. [Lesson 0: language, tools, and versions](docs/00-entorno.md).
-3. [Lesson 1: understand and run your first program](docs/01-primer-programa.md).
-4. [Your practice log](docs/progreso.md).
+- JDK 21 or newer; compiled for Java 21.
+- Maven 3.9+.
+- A local filesystem supporting file locks and atomic replacement.
 
-## Current stack
+Dependencies: Jackson Databind 2.23.1. Tests: JUnit Jupiter 5.14.5. Exact build-plugin versions are recorded in `pom.xml`.
 
-| Component | Choice |
-| --- | --- |
-| Language | Java 21 |
-| Tools | A JDK with `java` and `javac` |
-| Framework | None in the fundamentals stage |
-| Dependencies | Java standard library only |
-| Version control | Git and GitHub |
-
-Java 21 is the course baseline. A newer compatible JDK can also compile this example with `--release 21`. No preview features are used.
-
-## Get the project
-
-If you do not have a local copy yet, open a terminal in the folder where you keep your projects:
+## Build and test
 
 ```powershell
 git clone https://github.com/crcardoza/budget-tracker-java.git
 Set-Location budget-tracker-java
+mvn clean verify
+java -jar target/budget-tracker.jar help
 ```
 
-If the project is already on your computer, open that existing folder instead. A [Spanish explanation of these commands](docs/00-entorno.md#cómo-obtener-el-proyecto) is included in lesson 0.
+The packaged JAR includes its runtime dependencies. The same Java commands work in PowerShell, bash, and other terminals.
 
-## Run the current lesson
+## Try the demo
 
-Open a terminal in this repository's root folder. With JDK 21 or newer installed:
+Use a separate data file for synthetic data:
 
 ```powershell
-javac --release 21 -encoding UTF-8 -d out src/Main.java
-java -cp out Main
+java -jar target/budget-tracker.jar --data data/demo.json demo --month 2026-12
+java -jar target/budget-tracker.jar --data data/demo.json list
+java -jar target/budget-tracker.jar --data data/demo.json summary --month 2026-12
 ```
 
-Expected output:
+Expected summary:
 
 ```text
-Budget Tracker - Leccion 1
+Month: 2026-12
+Income: USD 2500.00
+Expenses: USD 925.50
+Balance: USD 1574.50
+  food: USD 125.50
+  rent: USD 800.00
 ```
 
-## Learning milestones
+`demo` requires an empty ledger. Repeating it on the same file is rejected rather than mixing sample entries with existing records.
 
-| Milestone | What we will build | Status |
-| --- | --- | --- |
-| 1 | A program that starts and prints a message | Starter available; learner practice pending |
-| 2 | Variables and a balance using integer cents | Planned |
-| 3 | User input, validation, conditions, and loops | Planned |
-| 4 | Methods, classes, and an expense collection | Planned |
-| 5 | Save and load demonstration data from a file | Planned |
-| 6 | Automated tests and a documented console release | Planned |
+## Add and inspect entries
 
-When money is introduced, we will start with integer cents and later compare that approach with `BigDecimal` and decimal rounding rules.
+```powershell
+java -jar target/budget-tracker.jar add --type income --amount 2500.00 --category salary --date 2026-12-01 --note "Synthetic monthly salary"
+java -jar target/budget-tracker.jar add --type expense --amount 45.75 --category food --date 2026-12-02 --note "Demo groceries"
+java -jar target/budget-tracker.jar list --month 2026-12 --type expense --category food
+java -jar target/budget-tracker.jar summary --month 2026-12
+```
 
-## Learning method
+The default file is `data/ledger.json`, relative to the terminal's current directory. An optional global `--data FILE` must appear before the command.
 
-Each lesson contains a short explanation, a small example, a prediction, an independent change, and a checkpoint. Progress is recorded after the learner demonstrates the change and explains the result.
+If omitted, entry dates and summary months use the computer's local date. Amounts must be positive, use a decimal point, and have at most two decimal places after removing trailing zeros; the maximum entry amount is USD 1,000,000,000,000.00. Categories are normalized to lowercase and accept 1-60 letters, numbers, spaces, underscores, or hyphens. Notes accept up to 500 characters without control characters.
 
-This repository grows with the lessons. Starter code and coaching are AI-assisted; it is not presented as completed professional work.
+## Delete an entry
 
-## Official references
+Copy its full UUID from `add` or `list`, then replace the example identifier below:
 
-- [Learn Java](https://dev.java/learn/)
-- [Getting started with Java](https://dev.java/learn/getting-started/)
-- [Java language basics](https://dev.java/learn/language-basics/)
+```powershell
+java -jar target/budget-tracker.jar delete --id 00000000-0000-0000-0000-000000000000
+```
+
+A missing identifier returns exit code 2. Deletion saves immediately; there is no undo feature. Keep private backups of data you want to retain.
+
+## Exit codes and data handling
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 2 | Invalid input, unknown command, or missing entry |
+| 3 | Storage failure, invalid JSON, unsupported file format, or active writer |
+
+A malformed ledger is reported and left unchanged. A `.lock` file coordinates local processes; its presence alone does not mean a process is running. Writes use a temporary file in the same directory and an atomic move. Limits are 100,000 entries and 20 MiB of stored JSON.
+
+Data is plain local JSON. This single-user MVP has no authentication, encryption, synchronization, budget alerts, or multi-currency conversion. Keep data under `data/` so Git ignores it. This application makes no external network calls at runtime.
+
+## Project layout
+
+```text
+src/main/java/dev/crcardoza/budget/
+  Main.java                  command parsing, output, and exit codes
+  Entry.java                 validated immutable financial entry
+  EntryType.java             income / expense
+  Ledger.java                use cases, filters, totals, and demo data
+  JsonLedgerRepository.java  versioned JSON persistence and locking
+src/test/java/               domain, persistence, and command-line tests
+.github/workflows/ci.yml     Java 21 build and tests
+```
+
+Detailed personal learning manuals are kept outside this repository.

@@ -16,3 +16,7 @@ Thumbs.db
 .env.*
 !.env.example
 data/
+
+# Local explanatory manuals stay outside published repositories
+/private-documentation/
+/local-manuals/
